@@ -876,22 +876,22 @@ static GLFWbool initExtensions(void)
     }
 
 #if defined(__CYGWIN__)
-    _glfw.x11.xshape.handle = _glfwPlatformLoadModule("libXext-6.so");
+    _glfw.x11.xext.handle = _glfwPlatformLoadModule("libXext-6.so");
 #elif defined(__OpenBSD__) || defined(__NetBSD__)
-    _glfw.x11.xshape.handle = _glfwPlatformLoadModule("libXext.so");
+    _glfw.x11.xext.handle = _glfwPlatformLoadModule("libXext.so");
 #else
-    _glfw.x11.xshape.handle = _glfwPlatformLoadModule("libXext.so.6");
+    _glfw.x11.xext.handle = _glfwPlatformLoadModule("libXext.so.6");
 #endif
-    if (_glfw.x11.xshape.handle)
+    if (_glfw.x11.xext.handle)
     {
         _glfw.x11.xshape.QueryExtension = (PFN_XShapeQueryExtension)
-            _glfwPlatformGetModuleSymbol(_glfw.x11.xshape.handle, "XShapeQueryExtension");
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XShapeQueryExtension");
         _glfw.x11.xshape.ShapeCombineRegion = (PFN_XShapeCombineRegion)
-            _glfwPlatformGetModuleSymbol(_glfw.x11.xshape.handle, "XShapeCombineRegion");
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XShapeCombineRegion");
         _glfw.x11.xshape.QueryVersion = (PFN_XShapeQueryVersion)
-            _glfwPlatformGetModuleSymbol(_glfw.x11.xshape.handle, "XShapeQueryVersion");
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XShapeQueryVersion");
         _glfw.x11.xshape.ShapeCombineMask = (PFN_XShapeCombineMask)
-            _glfwPlatformGetModuleSymbol(_glfw.x11.xshape.handle, "XShapeCombineMask");
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XShapeCombineMask");
 
         if (XShapeQueryExtension(_glfw.x11.display,
             &_glfw.x11.xshape.errorBase,
@@ -902,6 +902,31 @@ static GLFWbool initExtensions(void)
                 &_glfw.x11.xshape.minor))
             {
                 _glfw.x11.xshape.available = GLFW_TRUE;
+            }
+        }
+
+        _glfw.x11.xsync.SyncQueryExtension = (PFN_XSyncQueryExtension)
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XSyncQueryExtension");
+        _glfw.x11.xsync.SyncInitialize = (PFN_XSyncInitialize)
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XSyncInitialize");
+        _glfw.x11.xsync.SyncIntToValue = (PFN_XSyncIntToValue)
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XSyncIntToValue");
+        _glfw.x11.xsync.SyncCreateCounter = (PFN_XSyncCreateCounter)
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XSyncCreateCounter");
+        _glfw.x11.xsync.SyncDestroyCounter = (PFN_XSyncDestroyCounter)
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XSyncDestroyCounter");
+        _glfw.x11.xsync.SyncSetCounter = (PFN_XSyncSetCounter)
+            _glfwPlatformGetModuleSymbol(_glfw.x11.xext.handle, "XSyncSetCounter");
+
+        if (XSyncQueryExtension(_glfw.x11.display,
+            &_glfw.x11.xsync.errorBase,
+            &_glfw.x11.xsync.eventBase))
+        {
+            if (XSyncInitialize(_glfw.x11.display,
+                &_glfw.x11.xsync.major,
+                &_glfw.x11.xsync.minor))
+            {
+                _glfw.x11.xsync.available = GLFW_TRUE;
             }
         }
     }
@@ -974,6 +999,10 @@ static GLFWbool initExtensions(void)
         XInternAtom(_glfw.x11.display, "_NET_WM_WINDOW_OPACITY", False);
     _glfw.x11.MOTIF_WM_HINTS =
         XInternAtom(_glfw.x11.display, "_MOTIF_WM_HINTS", False);
+    _glfw.x11._NET_WM_SYNC_REQUEST =
+        XInternAtom(_glfw.x11.display, "_NET_WM_SYNC_REQUEST", False);
+    _glfw.x11._NET_WM_SYNC_REQUEST_COUNTER =
+        XInternAtom(_glfw.x11.display, "_NET_WM_SYNC_REQUEST_COUNTER", False);
 
     // The compositing manager selection name contains the screen number
     {
@@ -1603,7 +1632,7 @@ void _glfwTerminateX11(void)
     _glfwPlatformFreeModule(_glfw.x11.randr.handle);
     _glfwPlatformFreeModule(_glfw.x11.xinerama.handle);
     _glfwPlatformFreeModule(_glfw.x11.xrender.handle);
-    _glfwPlatformFreeModule(_glfw.x11.xshape.handle);
+    _glfwPlatformFreeModule(_glfw.x11.xext.handle);
     _glfwPlatformFreeModule(_glfw.x11.vidmode.handle);
     _glfwPlatformFreeModule(_glfw.x11.xi.handle);
     _glfwPlatformFreeModule(_glfw.x11.xlib.handle);
@@ -1618,4 +1647,3 @@ void _glfwTerminateX11(void)
 }
 
 #endif // _GLFW_X11
-

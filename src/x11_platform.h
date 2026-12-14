@@ -50,6 +50,8 @@
 // The Shape extension provides custom window shapes
 #include <X11/extensions/shape.h>
 
+#include <X11/extensions/sync.h>
+
 #define GLX_VENDOR 1
 #define GLX_RGBA_BIT 0x00000001
 #define GLX_WINDOW_BIT 0x00000001
@@ -391,6 +393,20 @@ typedef void (* PFN_XShapeCombineMask)(Display*,Window,int,int,int,Pixmap,int);
 #define XShapeCombineRegion _glfw.x11.xshape.ShapeCombineRegion
 #define XShapeCombineMask _glfw.x11.xshape.ShapeCombineMask
 
+typedef Status (* PFN_XSyncQueryExtension)(Display*, int*, int*);
+typedef Status (* PFN_XSyncInitialize)(Display*, int*, int*);
+typedef void (* PFN_XSyncIntToValue)(XSyncValue*, int);
+typedef XSyncCounter (* PFN_XSyncCreateCounter)(Display*,XSyncValue);
+typedef Status (* PFN_XSyncDestroyCounter)(Display*, XSyncCounter);
+typedef Status (* PFN_XSyncSetCounter)(Display*,XSyncCounter,XSyncValue);
+
+#define XSyncQueryExtension _glfw.x11.xsync.SyncQueryExtension
+#define XSyncInitialize _glfw.x11.xsync.SyncInitialize
+#define XSyncIntToValue _glfw.x11.xsync.SyncIntToValue
+#define XSyncCreateCounter _glfw.x11.xsync.SyncCreateCounter
+#define XSyncDestroyCounter _glfw.x11.xsync.SyncDestroyCounter
+#define XSyncSetCounter _glfw.x11.xsync.SyncSetCounter
+
 typedef int (*PFNGLXGETFBCONFIGATTRIBPROC)(Display*,GLXFBConfig,int,int*);
 typedef const char* (*PFNGLXGETCLIENTSTRINGPROC)(Display*,int);
 typedef Bool (*PFNGLXQUERYEXTENSIONPROC)(Display*,int*,int*);
@@ -545,6 +561,10 @@ typedef struct _GLFWwindowX11
     // The time of the last KeyPress event per keycode, for discarding
     // duplicate key events generated for some keys by ibus
     Time            keyPressTimes[256];
+
+    // Used to implement basic synchronization for smooth resizing
+    XSyncCounter    syncCounter;
+    int64_t         syncRequestCount;
 } _GLFWwindowX11;
 
 // X11-specific global data
@@ -614,6 +634,8 @@ typedef struct _GLFWlibraryX11
     Atom            NET_FRAME_EXTENTS;
     Atom            NET_REQUEST_FRAME_EXTENTS;
     Atom            MOTIF_WM_HINTS;
+    Atom            _NET_WM_SYNC_REQUEST;
+    Atom            _NET_WM_SYNC_REQUEST_COUNTER;
 
     // Xdnd (drag and drop) atoms
     Atom            XdndAware;
@@ -862,8 +884,11 @@ typedef struct _GLFWlibraryX11
     } xrender;
 
     struct {
-        GLFWbool    available;
         void*       handle;
+    } xext;
+
+    struct {
+        GLFWbool    available;
         int         major;
         int         minor;
         int         eventBase;
@@ -873,6 +898,20 @@ typedef struct _GLFWlibraryX11
         PFN_XShapeQueryVersion QueryVersion;
         PFN_XShapeCombineMask ShapeCombineMask;
     } xshape;
+
+    struct {
+        GLFWbool    available;
+        int         major;
+        int         minor;
+        int         eventBase;
+        int         errorBase;
+        PFN_XSyncQueryExtension SyncQueryExtension;
+        PFN_XSyncInitialize SyncInitialize;
+        PFN_XSyncIntToValue SyncIntToValue;
+        PFN_XSyncCreateCounter SyncCreateCounter;
+        PFN_XSyncDestroyCounter SyncDestroyCounter;
+        PFN_XSyncSetCounter SyncSetCounter;
+    } xsync;
 } _GLFWlibraryX11;
 
 // X11-specific per-monitor data

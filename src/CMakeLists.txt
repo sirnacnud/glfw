@@ -211,6 +211,11 @@ if (GLFW_BUILD_X11)
         message(FATAL_ERROR "X Shape headers not found; install libxext development package")
     endif()
     target_include_directories(glfw PRIVATE "${X11_Xshape_INCLUDE_PATH}")
+
+    if (NOT X11_XSync_INCLUDE_PATH)
+        message(FATAL_ERROR "X Sync headers not found; install libxext development package")
+    endif()
+    target_include_directories(glfw PRIVATE "${X11_XSync_INCLUDE_PATH}")
 endif()
 
 if (UNIX AND NOT APPLE)

@@ -669,11 +669,31 @@ static GLFWbool createNativeWindow(_GLFWwindow* window,
         Atom protocols[] =
         {
             _glfw.x11.WM_DELETE_WINDOW,
-            _glfw.x11.NET_WM_PING
+            _glfw.x11.NET_WM_PING,
+            // This needs to be the last protocol so we can exclude it when not available
+            _glfw.x11._NET_WM_SYNC_REQUEST
         };
 
+        int protocolCount = sizeof(protocols) / sizeof(Atom);
+
         XSetWMProtocols(_glfw.x11.display, window->x11.handle,
-                        protocols, sizeof(protocols) / sizeof(Atom));
+                        protocols, _glfw.x11.xsync.available ? protocolCount : protocolCount - 1);
+    }
+
+    if (_glfw.x11.xsync.available)
+    {
+        window->x11.syncRequestCount = 0;
+
+        XSyncValue syncValue;
+    	XSyncIntToValue(&syncValue, window->x11.syncRequestCount);
+    	window->x11.syncCounter = XSyncCreateCounter(_glfw.x11.display, syncValue);
+
+        XChangeProperty(_glfw.x11.display, window->x11.handle, _glfw.x11._NET_WM_SYNC_REQUEST_COUNTER,
+                        XA_CARDINAL, 32, PropModeReplace, (uint8_t*)&window->x11.syncCounter, 1);
+    }
+    else
+    {
+        window->x11.syncCounter = (XSyncCounter) 0;
     }
 
     // Declare our PID
@@ -1574,6 +1594,11 @@ static void processEvent(XEvent *event)
                                SubstructureNotifyMask | SubstructureRedirectMask,
                                &reply);
                 }
+                else if (protocol == _glfw.x11._NET_WM_SYNC_REQUEST)
+                {
+                    Atom* msg_data = (Atom*)event->xclient.data.l;
+                    window->x11.syncRequestCount = msg_data[2] | msg_data[3];
+                }
             }
             else if (event->xclient.message_type == _glfw.x11.XdndEnter)
             {
@@ -1790,6 +1815,14 @@ static void processEvent(XEvent *event)
         case Expose:
         {
             _glfwInputWindowDamage(window);
+
+            if (window->x11.syncCounter && window->x11.syncRequestCount != 0)
+            {
+                XSyncValue requestSyncValue;
+                XSyncIntToValue(&requestSyncValue, window->x11.syncRequestCount);
+                XSyncSetCounter(_glfw.x11.display, window->x11.syncCounter, requestSyncValue);
+                window->x11.syncRequestCount = 0;
+            }
             return;
         }
 
@@ -2064,6 +2097,12 @@ void _glfwDestroyWindowX11(_GLFWwindow* window)
 
     if (window->context.destroy)
         window->context.destroy(window);
+
+    if (window->x11.syncCounter)
+    {
+        XSyncDestroyCounter(_glfw.x11.display, window->x11.syncCounter);
+        window->x11.syncCounter = (XSyncCounter) 0;
+    }
 
     if (window->x11.handle)
     {
